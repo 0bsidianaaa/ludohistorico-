@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e0a3c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Ludo Histórico">
+    <link id="pwa-manifest" rel="manifest">
+    <link id="pwa-icon" rel="icon" type="image/svg+xml">
+    <title>Ludo Histórico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: radial-gradient(circle at center, #3b0764 0%, #1e0a3c 55%, #0f051d 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Moldura Roxo Escuro e Lilás Externa */
+        .board-gold-frame {
+            padding: clamp(8px, 2vw, 12px);
+            background: linear-gradient(135deg, #d8b4fe 0%, #6b21a8 35%, #2e1065 70%, #c084fc 100%);
+            border-radius: clamp(42px, 11vw, 72px);
+            box-shadow: 0 22px 50px rgba(15, 5, 29, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.7);
+            display: inline-block;
+        }
+
+        /* Tabuleiro Responsivo */
+        .board-container {
+            width: min(88vw, 530px);
+            height: min(88vw, 530px);
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            background-color: #faf5ff;
+            border: 3px solid #2e1065;
+            border-radius: clamp(34px, 9.5vw, 60px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cell {
+            border: 1px solid #4c1d95;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #faf5ff;
+        }
+
+        /* Cores Vivas das 4 Casas: Preto, Azul Marinho, Roxo e Rosa */
+        .bg-black-player { background-color: #18181b !important; }
+        .bg-blue-player { background-color: #0c2461 !important; }
+        .bg-purple-player { background-color: #7e22ce !important; }
+        .bg-pink-player { background-color: #ec4899 !important; }
+
+        /* Bases Iniciais */
+        .base {
+            grid-column: span 6;
+            grid-row: span 6;
+            padding: 13%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #1e293b;
+        }
+
+        /* Caixa Branca Interna com Anel Colorido */
+        .base-inner {
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            border-radius: 26%;
+            padding: 7%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.18);
+        }
+
+        .base-ring {
+            width: 100%;
+            height: 100%;
+            border-radius: 22%;
+            border-width: clamp(3px, 0.8vw, 5px);
+            border-style: solid;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 16%;
+            padding: 14%;
+        }
+
+        .border-black-player { border-color: #18181b; }
+        .border-blue-player { border-color: #0c2461; }
+        .border-purple-player { border-color: #7e22ce; }
+        .border-pink-player { border-color: #ec4899; }
+
+        .base-spot {
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Centro (Chegada em X Clássico) */
+        .center-home {
+            grid-column: 7 / 10;
+            grid-row: 7 / 10;
+            position: relative;
+            background: conic-gradient(
+                from -45deg,
+                #0c2461 0deg 90deg,
+                #7e22ce 90deg 180deg,
+                #ec4899 180deg 270deg,
+                #18181b 270deg 360deg
+            );
+            border: 1.5px solid #1e293b;
+        }
+
+        /* Linhas diagonais pretas do centro */
+        .center-home::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: 
+                linear-gradient(to top right, transparent calc(50% - 1px), #1e293b 50%, transparent calc(50% + 1px)),
+                linear-gradient(to bottom right, transparent calc(50% - 1px), #1e293b 50%, transparent calc(50% + 1px));
+            pointer-events: none;
+        }
+
+        /* Ícone de Estrela dentro de Círculo Colorido */
+        .star-badge {
+            width: 76%;
+            height: 76%;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: clamp(10px, 2.2vw, 17px);
+            line-height: 1;
+            pointer-events: none;
+        }
+
+        /* Peões */
+        .pawn {
+            width: 78%;
+            height: 78%;
+            border-radius: 50%;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.45), inset 0 -3px 4px rgba(0,0,0,0.25);
+            position: absolute;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pawn::after {
+            content: '';
+            width: 42%;
+            height: 42%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.4);
+            position: absolute;
+            top: 16%;
+            left: 16%;
+        }
+
+        /* Peão selecionável (turno atual) */
+        .pawn.movable {
+            cursor: pointer;
+            animation: pulse-pawn 1s infinite;
+            z-index: 30;
+            box-shadow: 0 0 0 3px #1e293b, 0 0 12px 4px rgba(255, 255, 255, 0.95);
+        }
+
+        @keyframes pulse-pawn {
+            0%, 100% { transform: scale(1.1); }
+            50% { transform: scale(1.28); }
+        }
+
+        /* Múltiplos peões na mesma casa */
+        .pawn-group-1 { transform: translate(-22%, -22%) scale(0.72); }
+        .pawn-group-2 { transform: translate(22%, 22%) scale(0.72); }
+        .pawn-group-3 { transform: translate(22%, -22%) scale(0.72); }
+        .pawn-group-4 { transform: translate(-22%, 22%) scale(0.72); }
+
+        /* Peões que chegaram ao destino final (centro) */
+        .pawn-finished {
+            width: 20%;
+            height: 20%;
+            border-width: 1.5px;
+            z-index: 20;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
+        }
+
+        /* Dado 3D / Animado */
+        .dice-box {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(145deg, #ffffff, #e2e8f0);
+            border-radius: 14px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3), inset 0 2px 4px #ffffff;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 10px;
+            gap: 4px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            border: 3px solid #cbd5e1;
+        }
+
+        .dice-box:active:not(.disabled) {
+            transform: scale(0.92);
+        }
+
+        .dice-box.rolling {
+            animation: shake-dice 0.4s infinite;
+        }
+
+        .dice-box.disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .dot {
+            background-color: #1e293b;
+            border-radius: 50%;
+            width: 100%;
+            height: 100%;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .dot.red-dot {
+            background-color: #e60000;
+        }
+
+        @keyframes shake-dice {
+            0% { transform: rotate(0deg) scale(1.05); }
+            25% { transform: rotate(15deg) scale(1.1); }
+            50% { transform: rotate(-15deg) scale(1.05); }
+            75% { transform: rotate(10deg) scale(1.1); }
+            100% { transform: rotate(0deg) scale(1.05); }
+        }
+
+        /* Painel do Jogador Ativo */
+        .player-card {
+            transition: all 0.3s ease;
+            opacity: 0.65;
+            transform: scale(0.96);
+        }
+        .player-card.active {
+            opacity: 1;
+            transform: scale(1.03);
+            box-shadow: 0 0 22px rgba(192, 132, 252, 0.45);
+            border-color: #e9d5ff;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 text-purple-50">
+
+    <!-- Cabeçalho Compacto -->
+    <header class="w-full max-w-[560px] flex items-center justify-between mb-3 px-1">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl">🎲</span>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-wide bg-clip-text text-transparent bg-gradient-to-r from-purple-200 via-violet-300 to-indigo-300">
+                LUDO HISTÓRICO
+            </h1>
+        </div>
+        <div class="flex gap-2">
+            <button id="btn-install" class="hidden px-3 py-1.5 bg-purple-700 hover:bg-purple-600 rounded-xl shadow-lg transition text-xs sm:text-sm font-semibold" title="Instalar no celular">
+                📲 Instalar
+            </button>
+            <button id="btn-sound" class="p-2 bg-[#1e0a3c]/90 hover:bg-purple-900 rounded-xl border border-purple-500/40 transition text-sm" title="Alternar Som">
+                🔊
+            </button>
+            <button id="btn-refs" type="button" class="px-3 py-1.5 bg-[#1e0a3c]/90 hover:bg-purple-900 rounded-xl border border-purple-500/40 transition text-xs sm:text-sm font-semibold">
+                referências
+            </button>
+            <button id="btn-rules" class="px-3 py-1.5 bg-[#1e0a3c]/90 hover:bg-purple-900 rounded-xl border border-purple-500/40 transition text-xs sm:text-sm font-semibold">
+                Regras
+            </button>
+            <button id="btn-setup" class="px-3 py-1.5 bg-gradient-to-r from-purple-700 to-indigo-800 hover:from-purple-600 hover:to-indigo-700 rounded-xl border border-purple-400/30 shadow-lg transition text-xs sm:text-sm font-semibold">
+                Novo Jogo
+            </button>
+        </div>
+    </header>
+
+    <!-- Painel Superior (Preto à Esquerda e Azul Marinho à Direita) -->
+    <div class="w-full max-w-[560px] grid grid-cols-2 gap-3 mb-2">
+        <div id="card-0" class="player-card bg-[#1e0a3c]/90 border-2 border-zinc-400/50 rounded-2xl p-2 sm:p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-4 h-4 rounded-full bg-black-player border border-white"></div>
+                <div>
+                    <p id="name-0" class="font-bold text-xs sm:text-sm text-zinc-200 leading-tight">Preto</p>
+                    <p id="type-0" class="text-[10px] text-purple-200/75">Humano</p>
+                </div>
+            </div>
+            <div id="score-0" class="text-xs font-bold bg-purple-950/90 px-2 py-1 rounded-lg text-purple-100">0/4</div>
+        </div>
+
+        <div id="card-1" class="player-card bg-[#1e0a3c]/90 border-2 border-blue-800/70 rounded-2xl p-2 sm:p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-4 h-4 rounded-full bg-blue-player border border-white"></div>
+                <div>
+                    <p id="name-1" class="font-bold text-xs sm:text-sm text-blue-200 leading-tight">Azul Marinho</p>
+                    <p id="type-1" class="text-[10px] text-purple-200/75">Humano</p>
+                </div>
+            </div>
+            <div id="score-1" class="text-xs font-bold bg-purple-950/90 px-2 py-1 rounded-lg text-purple-100">0/4</div>
+        </div>
+    </div>
+
+    <!-- Tabuleiro Principal com Moldura Roxo Escuro -->
+    <main class="relative flex items-center justify-center my-1">
+        <div class="board-gold-frame">
+            <div id="board" class="board-container">
+                <!-- Gerado via JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Painel Inferior (Rosa à Esquerda e Roxo à Direita) -->
+    <div class="w-full max-w-[560px] grid grid-cols-2 gap-3 mt-2">
+        <div id="card-3" class="player-card bg-[#1e0a3c]/90 border-2 border-pink-500/40 rounded-2xl p-2 sm:p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-4 h-4 rounded-full bg-pink-player border border-white"></div>
+                <div>
+                    <p id="name-3" class="font-bold text-xs sm:text-sm text-pink-300 leading-tight">Rosa</p>
+                    <p id="type-3" class="text-[10px] text-purple-200/75">Humano</p>
+                </div>
+            </div>
+            <div id="score-3" class="text-xs font-bold bg-purple-950/90 px-2 py-1 rounded-lg text-purple-100">0/4</div>
+        </div>
+
+        <div id="card-2" class="player-card bg-[#1e0a3c]/90 border-2 border-purple-500/40 rounded-2xl p-2 sm:p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-4 h-4 rounded-full bg-purple-player border border-white"></div>
+                <div>
+                    <p id="name-2" class="font-bold text-xs sm:text-sm text-purple-300 leading-tight">Roxo</p>
+                    <p id="type-2" class="text-[10px] text-purple-200/75">Humano</p>
+                </div>
+            </div>
+            <div id="score-2" class="text-xs font-bold bg-purple-950/90 px-2 py-1 rounded-lg text-purple-100">0/4</div>
+        </div>
+    </div>
+
+    <!-- Controles Inferiores (Dado e Status) -->
+    <footer class="w-full max-w-[560px] mt-3 bg-[#1e0a3c]/95 border border-purple-500/40 rounded-2xl p-3 flex items-center justify-between shadow-xl">
+        <div class="flex-1 pr-3">
+            <span id="turn-badge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-zinc-900 border border-zinc-500 text-white mb-1">
+                Vez do Preto
+            </span>
+            <p id="status-message" class="text-sm sm:text-base font-medium text-purple-100 leading-snug">
+                Clique no dado para jogar!
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div id="dice" class="dice-box" role="button" aria-label="Rolar dado">
+                <!-- Pontos do dado -->
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal de Configuração de Partida -->
+    <div id="setup-modal" class="fixed inset-0 bg-[#0f051d]/90 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#1e0a3c] border border-purple-500/50 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <h2 class="text-2xl font-bold text-center mb-1 text-white">Configurar Partida</h2>
+            <p class="text-center text-purple-200/75 text-sm mb-4">Escolha quantos jogadores humanos irão participar (mín. 2)</p>
+
+            <!-- Atalhos Rápidos de Quantidade de Jogadores Humanos -->
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <button type="button" onclick="applyPreset('2p')" class="py-2 px-2 bg-purple-950/90 hover:bg-purple-700 text-white text-xs font-bold rounded-xl border border-purple-500/40 transition">
+                    2 Jogadores
+                </button>
+                <button type="button" onclick="applyPreset('3p')" class="py-2 px-2 bg-purple-950/90 hover:bg-purple-700 text-white text-xs font-bold rounded-xl border border-purple-500/40 transition">
+                    3 Jogadores
+                </button>
+                <button type="button" onclick="applyPreset('4p')" class="py-2 px-2 bg-purple-950/90 hover:bg-purple-700 text-white text-xs font-bold rounded-xl border border-purple-500/40 transition">
+                    4 Jogadores
+                </button>
+            </div>
+
+            <div class="space-y-3 mb-6">
+                <!-- Preto (Superior Esquerdo) -->
+        <div class="flex items-center justify-between bg-[#0f051d]/85 p-3 rounded-2xl border border-zinc-400/40">
+            <div class="flex items-center gap-2.5">
+                <span class="w-5 h-5 rounded-full bg-black-player border-2 border-white"></span>
+                <span class="font-bold text-zinc-200">Preto</span>
+            </div>
+            <select id="select-p0" class="bg-[#1e0a3c] text-white text-sm rounded-xl px-3 py-1.5 border border-purple-500/40 focus:outline-none">
+                        <option value="human" selected>👤 Humano</option>
+                        <option value="off">🚫 Desativado</option>
+                    </select>
+                </div>
+
+                <!-- Azul Marinho (Superior Direito) -->
+                <div class="flex items-center justify-between bg-[#0f051d]/85 p-3 rounded-2xl border border-blue-800/60">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-player border-2 border-white"></span>
+                        <span class="font-bold text-blue-200">Azul Marinho</span>
+                    </div>
+                    <select id="select-p1" class="bg-[#1e0a3c] text-white text-sm rounded-xl px-3 py-1.5 border border-purple-500/40 focus:outline-none">
+                        <option value="human" selected>👤 Humano</option>
+                        <option value="off">🚫 Desativado</option>
+                    </select>
+                </div>
+
+                <!-- Roxo (Inferior Direito) -->
+                <div class="flex items-center justify-between bg-[#0f051d]/85 p-3 rounded-2xl border border-purple-500/30">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-purple-player border-2 border-white"></span>
+                        <span class="font-bold text-purple-300">Roxo</span>
+                    </div>
+                    <select id="select-p2" class="bg-[#1e0a3c] text-white text-sm rounded-xl px-3 py-1.5 border border-purple-500/40 focus:outline-none">
+                        <option value="human">👤 Humano</option>
+                        <option value="off" selected>🚫 Desativado</option>
+                    </select>
+                </div>
+
+                <!-- Rosa (Inferior Esquerdo) -->
+                <div class="flex items-center justify-between bg-[#0f051d]/85 p-3 rounded-2xl border border-pink-500/30">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-pink-player border-2 border-white"></span>
+                        <span class="font-bold text-pink-300">Rosa</span>
+                    </div>
+                    <select id="select-p3" class="bg-[#1e0a3c] text-white text-sm rounded-xl px-3 py-1.5 border border-purple-500/40 focus:outline-none">
+                        <option value="human">👤 Humano</option>
+                        <option value="off" selected>🚫 Desativado</option>
+                    </select>
+                </div>
+            </div>
+
+            <p id="setup-error" class="text-pink-300 text-xs text-center mb-3 hidden">Selecione pelo menos 2 jogadores ativos!</p>
+
+            <!-- Histórico de Partidas Concluídas -->
+            <div class="mb-5 bg-[#0f051d]/75 border border-purple-500/30 rounded-2xl p-3">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-purple-200">🕒 Histórico de Partidas</span>
+                    <button id="btn-clear-history" type="button" class="text-[11px] text-purple-300 hover:text-white underline">
+                        Limpar
+                    </button>
+                </div>
+                <div id="match-history-list" class="space-y-1.5 max-h-28 overflow-y-auto text-xs text-purple-100/85">
+                    <p class="text-purple-300/60 text-center py-1">Nenhuma partida concluída ainda.</p>
+                </div>
+            </div>
+
+            <button id="btn-start-game" class="w-full py-3.5 bg-gradient-to-r from-purple-700 to-indigo-800 hover:from-purple-600 hover:to-indigo-700 border border-purple-400/30 text-white font-bold rounded-2xl shadow-lg transform transition active:scale-95 text-lg">
+                Começar Partida!
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Regras -->
+    <div id="rules-modal" class="fixed inset-0 bg-[#0f051d]/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#1e0a3c] border border-purple-500/50 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <h2 class="text-xl font-bold text-white mb-3 flex items-center gap-2">📜 Regras do Ludo</h2>
+            <ul class="space-y-2.5 text-sm text-purple-100/90 mb-6 list-disc pl-5">
+                <li><strong>Sair da Base:</strong> Tire <strong>6</strong> no dado para colocar um peão no início da pista.</li>
+                <li><strong>Turno Extra:</strong> Tirar <strong>6</strong>, capturar um oponente ou levar um peão até o centro dá direito a jogar o dado novamente!</li>
+                <li><strong>Limite de Jogadas Seguidas:</strong> Até <strong>4</strong> jogadas seguidas em qualquer número (ou até <strong>3</strong> vezes seguidas no <strong>6</strong>) — ao atingir o limite, a vez passa.</li>
+                <li><strong>Casas Seguras (★):</strong> Peões nas estrelas ou casas coloridas de saída não podem ser capturados.</li>
+                <li><strong>Vitória:</strong> Leve todos os seus 4 peões até o triângulo central; qualquer número no dado já permite concluir os passos restantes até o final.</li>
+            </ul>
+            <button id="btn-close-rules" class="w-full py-3 bg-gradient-to-r from-purple-700 to-indigo-800 hover:from-purple-600 hover:to-indigo-700 text-white font-bold rounded-2xl transition">
+                Entendi!
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Referências e Equipe -->
+    <div id="refs-modal" class="fixed inset-0 bg-[#0f051d]/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#1e0a3c] border border-purple-500/50 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <h2 class="text-xl font-bold text-white mb-2 flex items-center gap-2">📚 Referências e Equipe</h2>
+            <p class="text-xs sm:text-sm text-purple-200 font-semibold mb-3">
+                Equipe: Yasmim, Arielly e Klaryce
+            </p>
+            <p class="text-xs text-purple-200/75 mb-3">
+                Fundamentação teórica das questões sobre a história externa e contato linguístico da língua inglesa:
+            </p>
+            <ul class="space-y-3 text-xs sm:text-sm text-purple-100/90 mb-6 list-disc pl-5">
+                <li>
+                    <strong>COLE, M.; LAKER, S. (2022).</strong> <em>The Contact History of English</em>. Oxford Research Encyclopedia of Linguistics. Oxford University Press.
+                </li>
+                <li>
+                    <strong>MILLER, D. G. (2012).</strong> <em>External Influences on English: From its Beginnings to the Renaissance</em>. Oxford University Press (resenha de <strong>VOLKONSKAYA, M., 2015</strong>, <em>Journal of Language and Education</em>).
+                </li>
+            </ul>
+            <button id="btn-close-refs" type="button" class="w-full py-3 bg-gradient-to-r from-purple-700 to-indigo-800 hover:from-purple-600 hover:to-indigo-700 text-white font-bold rounded-2xl transition">
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Vitória -->
+    <div id="victory-modal" class="fixed inset-0 bg-[#0f051d]/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#1e0a3c] border-2 border-purple-400 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3">🏆</div>
+            <h2 class="text-2xl font-bold text-white mb-1">Fim de Jogo!</h2>
+            <p id="winner-text" class="text-lg font-bold text-purple-300 mb-6">O Jogador venceu!</p>
+            <button id="btn-play-again" type="button" class="w-full py-3.5 bg-gradient-to-r from-purple-700 to-indigo-800 hover:from-purple-600 hover:to-indigo-700 text-white font-bold rounded-2xl shadow-lg transition">
+                Jogar Novamente
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Pergunta (História da Língua Inglesa) -->
+    <div id="quiz-modal" class="fixed inset-0 bg-[#0f051d]/92 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#1e0a3c] border-2 border-purple-400/70 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-3 gap-2">
+                <span id="quiz-people-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-purple-700 text-white">
+                    Celtas
+                </span>
+                <div class="flex items-center gap-2">
+                    <button id="btn-quiz-hint" type="button" class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 border border-purple-300/40 transition flex items-center gap-1">
+                        💡 Ver Dica
+                    </button>
+                    <span id="quiz-dice-info" class="text-xs font-bold text-purple-200 bg-[#0f051d] px-3 py-1 rounded-full border border-purple-400/35">
+                        🎲 Dado: 6
+                    </span>
+                </div>
+            </div>
+
+            <h3 id="quiz-question" class="text-base sm:text-lg font-bold text-white mb-3 leading-snug">
+                Pergunta aqui...
+            </h3>
+
+            <!-- Caixa da Dica (oculta até o jogador clicar em "Ver Dica") -->
+            <div id="quiz-hint-box" class="hidden mb-3 p-3 rounded-2xl bg-[#0f051d]/90 border border-purple-400/35 text-purple-100 text-xs sm:text-sm leading-snug">
+                <!-- Texto da dica inserido via JS -->
+            </div>
+
+            <div id="quiz-options" class="space-y-2.5 mb-4">
+                <!-- Alternativas geradas dinamicamente -->
+            </div>
+
+            <div id="quiz-feedback" class="hidden p-3 rounded-2xl text-xs sm:text-sm font-medium mb-3">
+                <!-- Feedback teórico -->
+            </div>
+
+            <button id="btn-quiz-continue" type="button" class="hidden w-full py-3 rounded-2xl font-bold text-white text-sm sm:text-base shadow-lg transition transform active:scale-95">
+                Continuar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * BANCO DE QUESTÕES BASEADO NOS TEXTOS DE COLE & LAKER (2022) E D. GARY MILLER (2012/2015)
+         * Povos: Celtas, Romanos, Anglo-Saxões, Vikings (Norse) e Normandos (Anglo-French)
+         * 35 questões (7 por povo), nível fácil e médio, com dicas sob demanda.
+         */
+        const QUIZ_BANK = [
+            // --- CELTAS (British Celtic) - 7 questões ---
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Onde a herança dos Celtas britânicos ainda aparece com mais facilidade hoje na Grã-Bretanha?",
+                hint: "Pense nos nomes que costumam ficar no mapa de um lugar mesmo quando a língua dos moradores muda.",
+                options: [
+                    "Nos nomes de vários rios (como Thames e Avon), regiões (Kent, Devon) e cidades (London, York)",
+                    "Nos nomes de leis reais e títulos de nobreza usados na corte francesa após 1066",
+                    "Nas palavras técnicas da ciência, da medicina e da astronomia criadas no Renascimento",
+                    "Nas palavras da mesa e da culinária ligadas aos banquetes dos nobres medievais"
+                ],
+                correct: 0,
+                explanation: "Os Celtas deixaram poucas palavras comuns no inglês, mas marcaram bastante os nomes de rios, regiões e cidades."
+            },
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Por que o inglês pegou tão poucas palavras do dia a dia emprestadas dos Celtas?",
+                hint: "Pense na diferença de poder e prestígio entre quem já morava na ilha e quem chegou dominando.",
+                options: [
+                    "Porque os Celtas nunca chegaram a morar na mesma ilha que os povos anglo-saxões",
+                    "Porque os Celtas ficaram em posição social inferior e passaram a falar a língua dos conquistadores",
+                    "Porque a língua celta não tinha palavras para animais, plantas ou coisas da natureza",
+                    "Porque os Vikings proibiram o uso de qualquer palavra celta em todo o território"
+                ],
+                correct: 1,
+                explanation: "Quando um povo em posição social menos favorecida adota a língua do grupo dominante, costuma deixar poucas palavras emprestadas."
+            },
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Qual construção muito comum em perguntas e negativas do inglês (como 'Does he drive?') tem ligação com o contato celta?",
+                hint: "Repare no verbo auxiliar curto que ajuda a montar perguntas e frases negativas em inglês.",
+                options: [
+                    "O uso do verbo auxiliar 'do' para formar perguntas e frases negativas no dia a dia",
+                    "A regra de colocar o plural com '-s' no final de quase todos os substantivos",
+                    "O hábito de escrever nomes de países e pessoas sempre com letra maiúscula",
+                    "A troca da ordem entre o sujeito e o verbo em todas as frases afirmativas"
+                ],
+                correct: 0,
+                explanation: "O uso do auxiliar 'do' em perguntas e negativas (como 'Does he drive?') tem paralelo no contato com línguas celtas."
+            },
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Qual som do inglês (presente em palavras como 'think' e 'there') foi mantido com ajuda do contato com os Celtas?",
+                hint: "Observe as duas primeiras letras que aparecem em 'think' e 'there'.",
+                options: [
+                    "O som nasal no final de palavras terminadas em '-tion' e '-ment' da língua formal",
+                    "Os sons do 'th' [θ] e [ð], que sumiram na maioria das outras línguas germânicas",
+                    "O som de 'r' vibrante no começo de todas as palavras de origem estrangeira",
+                    "A pronúncia obrigatória da letra 'e' no fim de todos os verbos no passado"
+                ],
+                correct: 1,
+                explanation: "Enquanto outras línguas germânicas perderam os sons do 'th', o contato bilíngue ajudou a mantê-los no inglês."
+            },
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Quais línguas celtas da própria ilha ficaram em contato com o inglês ao longo da história?",
+                hint: "Pense em regiões vizinhas dentro da Grã-Bretanha, como o País de Gales e a Cornualha.",
+                options: [
+                    "O galês (Welsh), o córnico (Cornish) e o cúmbrico (Cumbric), falados em partes da Grã-Bretanha",
+                    "O espanhol, o português e o italiano, falados nas costas do Mar do Norte",
+                    "O finlandês, o estoniano e o húngaro, falados nas montanhas da Escócia",
+                    "O grego antigo, o árabe e o hebraico, falados nas aldeias agrícolas do sul"
+                ],
+                correct: 0,
+                explanation: "O galês, o córnico e o cúmbrico são línguas celtas que conviveram com o inglês na ilha britânica."
+            },
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Qual palavra ligada a rochas e paisagens naturais da Grã-Bretanha vem da influência celta?",
+                hint: "Procure um termo ligado ao relevo e à paisagem, e não a leis ou cargos da corte.",
+                options: [
+                    "A palavra 'crag' (rochedo íngreme), usada para descrever acidentes da paisagem local",
+                    "A palavra 'beef' (carne bovina), usada nos banquetes da nobreza normanda",
+                    "A palavra 'street' (rua), vinda das estradas calçadas construídas por Roma",
+                    "A palavra 'sky' (céu), trazida pelos navegadores vindos da Escandinávia"
+                ],
+                correct: 0,
+                explanation: "Termos ligados ao relevo e à natureza local, como 'crag' e 'tor', fazem parte do legado celta."
+            },
+            {
+                people: "Celtas",
+                badgeColor: "bg-emerald-600",
+                question: "Segundo D. Gary Miller (2012), o que o contato desigual entre os invasores germânicos e os habitantes nativos britônicos causou no inglês?",
+                hint: "Pense na aprendizagem da língua por pessoas que não tinham o idioma como língua materna original.",
+                options: [
+                    "A substituição completa do alfabeto latino por runas usadas em todos os documentos",
+                    "A simplificação da gramática (perda de gênero gramatical e de várias flexões de caso)",
+                    "O aumento de várias terminações diferentes para cada caso dos substantivos",
+                    "A troca imediata do inglês pelo francês normando nas aldeias do interior"
+                ],
+                correct: 1,
+                explanation: "O contato e a aprendizagem do inglês por falantes de origem britônica ajudaram a simplificar a gramática ao longo do tempo."
+            },
+
+            // --- ROMANOS (Latin) - 7 questões ---
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "Antes mesmo de irem para a Inglaterra, que tipo de palavras latinas os povos germânicos aprenderam negociando com os Romanos?",
+                hint: "Pense no que soldados e comerciantes trocavam nas estradas e fronteiras romanas.",
+                options: [
+                    "Palavras de comércio, comida e construção, como 'wine' (vinho), 'cheese' (queijo) e 'street' (rua)",
+                    "Termos de tribunais e leis, como 'judge' (juiz), 'jury' (júri) e 'parliament' (parlamento)",
+                    "Palavras da navegação nórdica, como 'sky' (céu), 'window' (janela) e 'egg' (ovo)",
+                    "Pronomes do plural, como 'they' (eles), 'their' (deles) e 'them' (a eles)"
+                ],
+                correct: 0,
+                explanation: "No contato comercial com os Romanos, entraram palavras práticas como 'wine' (vinho), 'cheese' (queijo) e 'street' (rua)."
+            },
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "Qual acontecimento a partir do fim do século VI trouxe muitas palavras latinas ligadas à igreja e aos estudos para o inglês?",
+                hint: "Relacione esse período à chegada do cristianismo e ao trabalho dos mosteiros.",
+                options: [
+                    "A conversão dos Anglo-Saxões ao cristianismo e a atuação dos monges e da Igreja",
+                    "A chegada de Guilherme, o Conquistador, vindo da Normandia em 1066",
+                    "Os primeiros ataques marítimos dos Vikings ao norte da Inglaterra no século VIII",
+                    "A criação das primeiras fábricas e ferrovias durante a Revolução Industrial"
+                ],
+                correct: 0,
+                explanation: "Com a cristianização e os mosteiros, o latim entrou com força em palavras ligadas à religião e ao ensino."
+            },
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "Qual destas palavras do inglês veio do latim ligado às estradas pavimentadas romanas?",
+                hint: "Os romanos ficaram famosos por construir caminhos calçados de pedra.",
+                options: [
+                    "A palavra 'street' (do latim 'strata', que indicava estrada pavimentada)",
+                    "A palavra 'skirt' (vinda da influência escandinava no norte do país)",
+                    "A palavra 'castle' (trazida pela nobreza francesa após 1066)",
+                    "A palavra 'thames' (nome de rio preservado pelos antigos Celtas)"
+                ],
+                correct: 0,
+                explanation: "'Street' vem do latim 'strata' (estrada pavimentada), mostrando a marca das vias romanas."
+            },
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "Como os monges anglo-saxões costumavam explicar ideias cristãs do latim para o povo entender?",
+                hint: "Em vez de usar apenas palavras difíceis de fora, eles aproveitavam palavras que o povo já conhecia.",
+                options: [
+                    "Traduzindo ou adaptando ideias com palavras do próprio inglês (como 'godspell' / gospel para 'boa nova')",
+                    "Obrigando todos os moradores das aldeias a falarem apenas latim nas ruas",
+                    "Escrevendo todos os sermões em francês antigo para os camponeses lerem",
+                    "Trocando o alfabeto latino pelas runas dos Vikings em todos os livros"
+                ],
+                correct: 0,
+                explanation: "Os monges criaram traduções e adaptações com base nativa, como 'godspell' (gospel) e novos sentidos em palavras já existentes."
+            },
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "A partir do Renascimento (por volta de 1500), em qual área o latim voltou com muita força para o inglês?",
+                hint: "Pense no período de avanço dos estudos, livros e descobertas científicas.",
+                options: [
+                    "Na ciência, na medicina e nos estudos acadêmicos, trazendo palavras formais e técnicas",
+                    "Na criação de gírias informais usadas apenas nas feiras de gado do interior",
+                    "Na troca dos números de um a dez e dos pronomes mais simples do dia a dia",
+                    "Na criação de nomes de cidades terminados em '-by' no norte da Inglaterra"
+                ],
+                correct: 0,
+                explanation: "No Renascimento e início da Idade Moderna, o latim tornou-se a principal fonte de vocabulário científico e erudito."
+            },
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "Quem foram os principais responsáveis por espalhar o latim culto e religioso na Inglaterra medieval?",
+                hint: "Pense em quem lia, copiava livros e ensinava nas igrejas e mosteiros.",
+                options: [
+                    "Os padres, monges, clérigos e estudiosos ligados às igrejas e mosteiros",
+                    "Os guerreiros vikings que não tinham contato com livros nem igrejas",
+                    "Os pastores de ovelhas que só falavam o dialeto rural da Cornualha",
+                    "Os navegadores que chegaram da América no século XVIII"
+                ],
+                correct: 0,
+                explanation: "O clero, os monges e os centros de ensino da Igreja foram o principal meio de entrada do latim medieval."
+            },
+            {
+                people: "Romanos",
+                badgeColor: "bg-red-600",
+                question: "Qual grupo de palavras mostra a influência do latim ligada à escola, à escrita ou à igreja?",
+                hint: "Procure palavras ligadas a aulas, cânticos religiosos ou cargos da igreja.",
+                options: [
+                    "Palavras como 'grammar' (gramática), 'hymn' (hino) e 'cleric' (clérigo)",
+                    "Palavras como 'sky' (céu), 'egg' (ovo) e 'skin' (pele)",
+                    "Palavras como 'beef' (carne bovina), 'pork' (carne suína) e 'justice' (justiça)",
+                    "Nomes de rios antigos como 'Thames' e 'Avon'"
+                ],
+                correct: 0,
+                explanation: "'Grammar', 'hymn' e 'cleric' são exemplos claros de palavras ligadas à educação e à vida religiosa vindas do latim."
+            },
+
+            // --- ANGLO-SAXÕES (Anglo-Saxons) - 7 questões ---
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Quais povos germânicos chegaram à Grã-Bretanha no século V e deram origem à língua inglesa ('Englisc')?",
+                hint: "O próprio nome 'Anglo-Saxões' já cita dois desses povos.",
+                options: [
+                    "Os Anglos, os Saxões e os Jutos, vindos da região próxima ao Mar do Norte",
+                    "Os Normandos, os Bretões e os Francos, vindos do norte da França",
+                    "Os Dinamarqueses, os Noruegueses e os Suecos, vindos da Escandinávia",
+                    "Os Romanos, os Gregos e os Gaulêses, vindos do Mar Mediterrâneo"
+                ],
+                correct: 0,
+                explanation: "A língua inglesa nasceu dos dialetos germânicos trazidos por Anglos, Saxões e Jutos no século V."
+            },
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Qual é o papel das palavras de origem anglo-saxônica no inglês que falamos hoje?",
+                hint: "Pense nas palavras curtas e essenciais que usamos para montar quase qualquer frase simples.",
+                options: [
+                    "Elas formam a base do dia a dia, incluindo artigos, preposições, números e palavras como 'house', 'water' e 'mother'",
+                    "Elas aparecem apenas em leis muito antigas e não são mais usadas na fala comum",
+                    "Elas são usadas só para falar de pratos finos e títulos da nobreza",
+                    "Elas sumiram quase por completo depois que os Normandos chegaram em 1066"
+                ],
+                correct: 0,
+                explanation: "O vocabulário mais básico e frequente do inglês — como artigos, preposições e palavras do lar — é anglo-saxônico."
+            },
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Em qual parte da Inglaterra os Anglo-Saxões se estabeleceram primeiro no século V?",
+                hint: "Eles atravessaram o Mar do Norte e chegaram pelo lado da ilha voltado para o continente.",
+                options: [
+                    "No leste e no sul da Inglaterra, onde o 'Englisc' se espalhou e se firmou",
+                    "Nas montanhas mais altas do norte da Escócia, longe do mar",
+                    "Apenas dentro de uma única ilha perto da França, sem ir para o continente britânico",
+                    "Somente nas regiões desertas do sul da África"
+                ],
+                correct: 0,
+                explanation: "Os Anglo-Saxões ocuparam primeiro o leste e o sul da Inglaterra, onde a língua inglesa começou a se consolidar."
+            },
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Qual língua atual tem parentesco muito próximo com o Inglês Antigo dos Anglo-Saxões?",
+                hint: "É uma língua germânica falada na costa do Mar do Norte (Países Baixos e norte da Alemanha).",
+                options: [
+                    "O frísio, falado na região costeira do Mar do Norte, muito próximo do Inglês Antigo",
+                    "O francês moderno, que pertence à família das línguas românicas",
+                    "O galês moderno, que pertence ao ramo das línguas celtas",
+                    "O latim clássico, que não é uma língua germânica"
+                ],
+                correct: 0,
+                explanation: "O Inglês Antigo e o Frísio Antigo eram muito próximos no primeiro milênio, formando um grupo do Mar do Norte."
+            },
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Como era a gramática dos substantivos no Inglês Antigo em comparação com o inglês de hoje?",
+                hint: "Antigamente o inglês tinha mais marcas de gênero e de função na palavra, como acontece em outras línguas antigas.",
+                options: [
+                    "Tinha gênero gramatical e várias terminações de caso que foram ficando mais simples com o tempo",
+                    "Já era exatamente igual ao inglês de hoje, sem nenhuma variação de forma",
+                    "Não tinha verbo no passado nem forma para indicar posse",
+                    "Seguia as regras de gênero e acento do francês desde o século V"
+                ],
+                correct: 0,
+                explanation: "O Inglês Antigo tinha gênero gramatical e flexões de caso que se simplificaram ao longo dos séculos."
+            },
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Como os próprios anglo-saxões chamavam a sua língua naquele período?",
+                hint: "A palavra antiga já lembra bastante o nome 'English'.",
+                options: [
+                    "'Englisc', nome que deu origem à palavra 'English'",
+                    "'Britannicum', criado pelos imperadores romanos",
+                    "'Normannicum', trazido pelos duques da França",
+                    "'Gaelicum', nome usado apenas no sul da Europa"
+                ],
+                correct: 0,
+                explanation: "O termo 'Englisc' era usado pelos anglo-saxões para se referir à sua língua e originou 'English'."
+            },
+            {
+                people: "Anglo-Saxões",
+                badgeColor: "bg-amber-600",
+                question: "Como as antigas terminações '-as' (plural) e '-es' (posse) do Inglês Antigo ajudaram o inglês moderno?",
+                hint: "Pense na consoante final que hoje marca o plural regular e o 's da posse em inglês.",
+                options: [
+                    "Elas se espalharam e ajudaram a formar o '-s' de plural e de posse ('s) do inglês",
+                    "Elas fizeram todas as palavras passarem a terminar com a letra 'x'",
+                    "Elas eliminaram o plural de todos os substantivos do idioma",
+                    "Elas transformaram todos os nomes próprios em verbos"
+                ],
+                correct: 0,
+                explanation: "As terminações '-as' e '-es' do Inglês Antigo foram a base para o '-s' do plural e da posse ('s) no inglês."
+            },
+
+            // --- VIKINGS (Norse / Scandinavians) - 7 questões ---
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Como ficou conhecida a região da Inglaterra onde os Vikings se instalaram e seguiram suas leis nos séculos IX e X?",
+                hint: "O nome junta a palavra para os dinamarqueses ('Dane') e a palavra para 'lei' ('law').",
+                options: [
+                    "Danelaw, área no norte e leste da Inglaterra sob influência e leis escandinavas",
+                    "Normandia, região do norte da França de onde veio Guilherme em 1066",
+                    "Wessex, reino que nunca teve contato comercial ou territorial com estrangeiros",
+                    "Cornualha, ponta sudoeste da ilha onde se falava apenas latim"
+                ],
+                correct: 0,
+                explanation: "A região da Inglaterra sob domínio e assentamento escandinavo ficou conhecida como Danelaw."
+            },
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Quais pronomes muito comuns do inglês vieram ou se firmaram a partir do contato com os Vikings?",
+                hint: "São as palavras usadas para falar de 'eles/elas' e 'deles/delas' em inglês.",
+                options: [
+                    "Os pronomes 'they', 'their' e 'them' (eles/deles)",
+                    "Os pronomes 'I' e 'me' (eu/mim), vindos do latim",
+                    "Os pronomes 'you' e 'your' (você/seu), vindos do francês",
+                    "Os pronomes 'he' e 'she' (ele/ela), vindos do grego"
+                ],
+                correct: 0,
+                explanation: "O contato próximo com os Vikings levou o inglês a adotar 'they', 'their' e 'them'."
+            },
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Por que os Vikings e os Anglo-Saxões conseguiram misturar tantas palavras do dia a dia?",
+                hint: "Pense se as línguas dos dois povos eram parecidas entre si.",
+                options: [
+                    "Porque a língua dos Vikings e o Inglês Antigo eram línguas germânicas próximas e fáceis de entender entre si",
+                    "Porque os Vikings construíram escolas em todas as cidades ensinando francês",
+                    "Porque ambos os povos falavam latim clássico nas feiras e nos portos",
+                    "Porque os Anglo-Saxões esqueceram sua própria língua quando os Vikings chegaram"
+                ],
+                correct: 0,
+                explanation: "Como o nórdico antigo e o inglês antigo eram línguas germânicas aparentadas, havia boa comunicação entre os povos."
+            },
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Qual terminação no nome de cidades como Derby, Grimsby e Whitby indica presença de assentamentos vikings?",
+                hint: "Veja as duas últimas letras que aparecem nos três nomes de cidades da pergunta.",
+                options: [
+                    "A terminação '-by', que significava 'fazenda' ou 'aldeia' na língua dos Vikings",
+                    "A terminação '-chester', que marcava antigos acampamentos romanos",
+                    "A palavra 'Avon', que significava 'rio' na língua dos Celtas",
+                    "O sufixo '-tion', vindo da língua francesa após 1066"
+                ],
+                correct: 0,
+                explanation: "Muitas cidades no antigo Danelaw terminam em '-by', que indicava uma fazenda ou aldeia escandinava."
+            },
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Qual grupo reúne palavras comuns do inglês atual que vieram da influência viking?",
+                hint: "São palavras simples do dia a dia, da natureza e da convivência.",
+                options: [
+                    "Palavras como 'sky' (céu), 'window' (janela), 'egg' (ovo) e 'law' (lei)",
+                    "Palavras como 'parliament' (parlamento), 'crown' (coroa) e 'duke' (duque)",
+                    "Palavras como 'hymn' (hino), 'cleric' (clérigo) e 'grammar' (gramática)",
+                    "Nomes de rios antigos como 'Thames' e 'Severn'"
+                ],
+                correct: 0,
+                explanation: "Os Vikings deixaram muitas palavras cotidianas no inglês, como 'sky', 'window', 'egg', 'take' e 'law'."
+            },
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Qual dupla de palavras mostra a diferença entre a forma mais comum no sul e a forma ligada ao norte/escandinavo?",
+                hint: "As duas palavras têm o mesmo sentido religioso, mudando apenas o som inicial ('ch' vs. 'k').",
+                options: [
+                    "'Church' e 'kirk', ambas ligadas à ideia de igreja",
+                    "'Sun' e 'moon', que significam sol e lua",
+                    "'Cat' e 'dog', que significam gato e cachorro",
+                    "'Book' e 'table', que significam livro e mesa"
+                ],
+                correct: 0,
+                explanation: "Pares como 'church' e 'kirk' ilustram como o norte manteve ou recebeu formas com o som /k/ em vez de /tʃ/."
+            },
+            {
+                people: "Vikings",
+                badgeColor: "bg-blue-600",
+                question: "Em qual parte da Inglaterra os traços e palavras da influência viking continuaram especialmente fortes nos dialetos?",
+                hint: "Lembre-se de que o Danelaw ficava na metade norte e leste do país.",
+                options: [
+                    "No norte da Inglaterra e em regiões do antigo Danelaw, onde vários traços locais resistiram",
+                    "Apenas no extremo sul da Cornualha, sem ligação com o norte",
+                    "Somente na ilha de Madagascar, no Oceano Índico",
+                    "Apenas no centro de Paris, na França"
+                ],
+                correct: 0,
+                explanation: "Os dialetos do norte da Inglaterra preservam com mais força marcas do contato com os Vikings."
+            },
+
+            // --- NORMANDOS (Normans / Anglo-French) - 7 questões ---
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Qual evento de 1066 fez o francês se tornar a língua da corte, das leis e da nobreza na Inglaterra?",
+                hint: "O ano de 1066 marca a chegada de um duque da Normandia ao poder na Inglaterra.",
+                options: [
+                    "A Conquista Normanda, liderada por Guilherme, o Conquistador, vindo da Normandia",
+                    "A chegada dos monges romanos para espalhar o cristianismo no século VI",
+                    "A divisão da Inglaterra entre os reinos saxões e os Vikings no século IX",
+                    "A invenção da imprensa na Inglaterra no final da Idade Média"
+                ],
+                correct: 0,
+                explanation: "A partir de 1066, os Normandos assumiram o comando político e o francês tornou-se a língua da elite e das leis."
+            },
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Por que o inglês tem pares como 'cow' (vaca) e 'beef' (carne bovina) ou 'help' e 'aid'?",
+                hint: "Pense em quem cuidava dos animais no campo (falando inglês) e quem comia a carne à mesa (falando francês).",
+                options: [
+                    "Porque o vocabulário nativo ficou ligado ao dia a dia simples e o francês ganhou uso mais formal ou na mesa da elite",
+                    "Porque o governo proibiu o uso de palavras inglesas para animais vivos no campo",
+                    "Porque as palavras francesas só eram usadas por crianças na escola primária",
+                    "Porque todas as palavras inglesas mudaram de significado por ordem do rei"
+                ],
+                correct: 0,
+                explanation: "A convivência entre o inglês e o francês criou pares em que uma palavra é mais cotidiana ('cow', 'help') e outra mais formal ('beef', 'aid')."
+            },
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Quais assuntos receberam muitas palavras dos Normandos (anglo-francês) no inglês?",
+                hint: "Pense nas áreas controladas pelos governantes, juízes e nobres após 1066.",
+                options: [
+                    "Governo, leis, justiça, nobreza, exército e comida/moda (ex: 'judge', 'royal', 'army')",
+                    "Apenas nomes de rios, montanhas e animais selvagens das florestas",
+                    "Somente os artigos 'a' e 'the' e os números de um a cinco",
+                    "Apenas palavras ligadas à navegação viking no Mar do Norte"
+                ],
+                correct: 0,
+                explanation: "Como os Normandos ocuparam o poder político, jurídico e militar, muitas palavras dessas áreas vieram do francês."
+            },
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Além de palavras inteiras, quais terminações (sufixos) vindas do francês passaram a ajudar a formar palavras em inglês?",
+                hint: "São pedacinhos colocados no fim das palavras, como '-able' ou '-ment'.",
+                options: [
+                    "Sufixos como '-able', '-ment', '-ity' e '-tion', usados até com palavras inglesas (como 'doable')",
+                    "Apenas letras rúnicas gravadas em pedra para marcar o plural",
+                    "A regra de tirar todas as vogais das palavras no final das frases",
+                    "O hábito de colocar o ponto final antes do sujeito da oração"
+                ],
+                correct: 0,
+                explanation: "Sufixos de origem francesa como '-able' e '-ment' entraram no inglês e passaram a formar até palavras híbridas como 'doable'."
+            },
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Entre 1250 e 1400, onde o francês ainda era bastante usado na Inglaterra?",
+                hint: "Pense em atividades urbanas, comércio, administração e pessoas letradas.",
+                options: [
+                    "Entre comerciantes, administradores, médicos, clérigos e pessoas ligadas à escrita e aos negócios",
+                    "Apenas nas casas dos camponeses que nunca saíam da aldeia",
+                    "Somente nas moedas antigas deixadas pelos Romanos",
+                    "Apenas nas ilhas da Escócia onde não se falava inglês"
+                ],
+                correct: 0,
+                explanation: "Mesmo sem terras na França, o francês continuou ativo entre grupos urbanos, comerciais, administrativos e letrados."
+            },
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Por que se usa o termo 'anglo-francês' para falar do francês na Inglaterra medieval?",
+                hint: "O grupo que chegou em 1066 não vinha de um único lugar isolado.",
+                options: [
+                    "Porque os grupos que chegaram em 1066 tinham origens variadas e formaram uma variedade própria na Inglaterra",
+                    "Porque todos os soldados normandos já falavam inglês perfeitamente antes de 1066",
+                    "Porque o francês na Inglaterra era falado apenas por moradores da Alemanha",
+                    "Porque a palavra foi criada apenas para nomear um tipo de roupa real"
+                ],
+                correct: 0,
+                explanation: "Os grupos chegados em 1066 vinham de várias regiões e desenvolveram uma variedade insular chamada anglo-francês."
+            },
+            {
+                people: "Normandos",
+                badgeColor: "bg-purple-600",
+                question: "Qual par mostra uma palavra mais simples e cotidiana ao lado de outra mais formal que entrou pela influência francesa?",
+                hint: "Procure o par em que as duas palavras têm sentido parecido, com diferença de tom/formalidade.",
+                options: [
+                    "'Get' (mais simples/cotidiano) e 'obtain' (mais formal), ou 'enough' e 'sufficient'",
+                    "'Cat' (gato) e 'dog' (cachorro), que são animais diferentes",
+                    "'Red' (vermelho) e 'blue' (azul), que são cores diferentes",
+                    "'One' (um) e 'two' (dois), que são números diferentes"
+                ],
+                correct: 0,
+                explanation: "O contato com o francês deu ao inglês opções mais formais (como 'obtain' e 'sufficient') ao lado de termos nativos ('get', 'enough')."
+            }
+        ];
+
+        /**
+         * ARQUITETURA DO JOGO LUDO (Layout da Imagem)
+         * Grid 15x15 (coordenadas [linha, coluna] de 0 a 14)
+         * Jogadores em sentido horário:
+         * 0: Vermelho (Topo Esquerdo)
+         * 1: Azul (Topo Direito)
+         * 2: Amarelo (Base Direita)
+         * 3: Verde (Base Esquerda)
+         */
+
+        // Trilha principal de 52 casas em sentido horário (começando na saída do Vermelho)
+        const MAIN_TRACK = [
+            [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],             // 0..4 (Saída Vermelha em 0)
+            [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],     // 5..10
+            [0, 7], [0, 8],                                     // 11..12
+            [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],             // 13..17 (Saída Azul em 13)
+            [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],// 18..23
+            [7, 14], [8, 14],                                   // 24..25
+            [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],         // 26..30 (Saída Amarela em 26)
+            [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],// 31..36
+            [14, 7], [14, 6],                                   // 37..38
+            [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],         // 39..43 (Saída Verde em 39)
+            [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],     // 44..49
+            [7, 0], [6, 0]                                      // 50..51
+        ];
+
+        // Reta final de cada jogador (5 casas coloridas + posição 56 = chegada)
+        const HOME_PATHS = {
+            0: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],        // Vermelho
+            1: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],        // Azul
+            2: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],    // Amarelo
+            3: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]]     // Verde
+        };
+
+        // Índice na MAIN_TRACK onde cada jogador entra no tabuleiro
+        const START_OFFSETS = { 0: 0, 1: 13, 2: 26, 3: 39 };
+
+        // Posições dentro do centro (#cell-center) para mostrar cada um dos 4 peões de cada casa
+        const FINISHED_SPOT_COORDS = {
+            0: [ // Preto (triângulo esquerdo)
+                { top: '34%', left: '15%' },
+                { top: '45%', left: '24%' },
+                { top: '55%', left: '24%' },
+                { top: '66%', left: '15%' }
+            ],
+            1: [ // Azul Marinho (triângulo superior)
+                { top: '15%', left: '34%' },
+                { top: '24%', left: '45%' },
+                { top: '24%', left: '55%' },
+                { top: '15%', left: '66%' }
+            ],
+            2: [ // Roxo (triângulo direito)
+                { top: '34%', left: '85%' },
+                { top: '45%', left: '76%' },
+                { top: '55%', left: '76%' },
+                { top: '66%', left: '85%' }
+            ],
+            3: [ // Rosa (triângulo inferior)
+                { top: '85%', left: '34%' },
+                { top: '76%', left: '45%' },
+                { top: '76%', left: '55%' },
+                { top: '85%', left: '66%' }
+            ]
+        };
+
+        // Casas seguras na MAIN_TRACK (4 saídas + 4 estrelas)
+        const SAFE_INDICES = [0, 8, 13, 21, 26, 34, 39, 47];
+
+        // Mapeamento visual das estrelas
+        const STAR_STYLES = {
+            0:  { bg: 'bg-black-player',  cellColored: true },  // Saída Preta
+            8:  { bg: 'bg-blue-player',   cellColored: false }, // Estrela no braço superior (Azul)
+            13: { bg: 'bg-blue-player',   cellColored: true },  // Saída Azul
+            21: { bg: 'bg-purple-player', cellColored: false }, // Estrela no braço direito (Roxo)
+            26: { bg: 'bg-purple-player', cellColored: true },  // Saída Roxa
+            34: { bg: 'bg-pink-player',   cellColored: false }, // Estrela no braço inferior (Rosa)
+            39: { bg: 'bg-pink-player',   cellColored: true },  // Saída Rosa
+            47: { bg: 'bg-black-player',  cellColored: false }  // Estrela no braço esquerdo (Preto)
+        };
+
+        // Configurações visuais dos jogadores
+        const PLAYER_META = [
+            { id: 0, name: 'Preto', colorClass: 'bg-black-player', badgeClass: 'bg-zinc-900 border border-zinc-400', textClass: 'text-zinc-200' },
+            { id: 1, name: 'Azul Marinho', colorClass: 'bg-blue-player', badgeClass: 'bg-[#0c2461] border border-blue-400/50', textClass: 'text-blue-200' },
+            { id: 2, name: 'Roxo', colorClass: 'bg-purple-player', badgeClass: 'bg-purple-700', textClass: 'text-purple-300' },
+            { id: 3, name: 'Rosa', colorClass: 'bg-pink-player', badgeClass: 'bg-pink-600', textClass: 'text-pink-300' }
+        ];
+
+        // Estado Global do Jogo
+        let gameState = {
+            players: [], // { id, type: 'human'|'off', pawns: [-1, -1, -1, -1], isQuizTurn: boolean, turnQuizResolved: boolean }
+            currentTurn: 0,
+            diceValue: 6,
+            hasRolled: false,
+            consecutiveSixes: 0,
+            consecutiveRolls: 0,
+            isAnimating: false,
+            soundEnabled: true,
+            gameOver: false,
+            usedQuestionIndices: [],
+            quizAnsweredCorrectly: false
+        };
+
+        const STORAGE_ACTIVE_KEY = 'ludo_historico_active_v1';
+        const STORAGE_HISTORY_KEY = 'ludo_historico_matches_v1';
+
+        // Sistema de Som com Tone.js
+        const SoundFX = {
+            synth: null,
+            init() {
+                if (!this.synth && window.Tone) {
+                    this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            },
+            play(type) {
+                if (!gameState.soundEnabled) return;
+                try {
+                    this.init();
+                    if (Tone.context.state !== 'running') Tone.start();
+                    const now = Tone.now();
+                    if (type === 'dice') {
+                        this.synth.triggerAttackRelease('C5', '32n', now);
+                        this.synth.triggerAttackRelease('E5', '32n', now + 0.06);
+                    } else if (type === 'step') {
+                        this.synth.triggerAttackRelease('G4', '32n', now);
+                    } else if (type === 'capture') {
+                        this.synth.triggerAttackRelease(['E4', 'C4'], '16n', now);
+                        this.synth.triggerAttackRelease(['A3'], '8n', now + 0.1);
+                    } else if (type === 'home') {
+                        this.synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                    } else if (type === 'win') {
+                        this.synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                    }
+                } catch (e) { /* Ignora bloqueio de áudio */ }
+            }
+        };
+
+        // Renderiza a estrutura estática do Tabuleiro 15x15
+        function buildBoardUI() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+
+            const isBaseOrCenter = (r, c) => {
+                if (r < 6 && c < 6) return true;
+                if (r < 6 && c > 8) return true;
+                if (r > 8 && c > 8) return true;
+                if (r > 8 && c < 6) return true;
+                if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return true;
+                return false;
+            };
+
+            for (let r = 0; r < 15; r++) {
+                for (let c = 0; c < 15; c++) {
+                    if (r === 0 && c === 0) {
+                        board.appendChild(createBaseElement(0, 'bg-black-player', 'border-black-player'));
+                        continue;
+                    }
+                    if (r === 0 && c === 9) {
+                        board.appendChild(createBaseElement(1, 'bg-blue-player', 'border-blue-player'));
+                        continue;
+                    }
+                    if (r === 6 && c === 6) {
+                        const center = document.createElement('div');
+                        center.className = 'center-home';
+                        center.id = 'cell-center';
+                        board.appendChild(center);
+                        continue;
+                    }
+                    if (r === 9 && c === 0) {
+                        board.appendChild(createBaseElement(3, 'bg-pink-player', 'border-pink-player'));
+                        continue;
+                    }
+                    if (r === 9 && c === 9) {
+                        board.appendChild(createBaseElement(2, 'bg-purple-player', 'border-purple-player'));
+                        continue;
+                    }
+
+                    if (isBaseOrCenter(r, c)) continue;
+
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${r}-${c}`;
+
+                    if ((r === 6 && c === 1) || (r === 7 && c >= 1 && c <= 5)) {
+                        cell.classList.add('bg-black-player');
+                    } else if ((r === 1 && c === 8) || (c === 7 && r >= 1 && r <= 5)) {
+                        cell.classList.add('bg-blue-player');
+                    } else if ((r === 8 && c === 13) || (r === 7 && c >= 9 && c <= 13)) {
+                        cell.classList.add('bg-purple-player');
+                    } else if ((r === 13 && c === 6) || (c === 7 && r >= 9 && r <= 13)) {
+                        cell.classList.add('bg-pink-player');
+                    }
+
+                    const trackIdx = MAIN_TRACK.findIndex(([tr, tc]) => tr === r && tc === c);
+                    if (trackIdx !== -1 && STAR_STYLES[trackIdx]) {
+                        const star = document.createElement('div');
+                        star.className = `star-badge ${STAR_STYLES[trackIdx].bg}`;
+                        star.textContent = '★';
+                        cell.appendChild(star);
+                    }
+
+                    board.appendChild(cell);
+                }
+            }
+        }
+
+        function saveGameProgress() {
+            try {
+                if (!gameState.players || gameState.players.length === 0) return;
+                const payload = {
+                    players: gameState.players,
+                    currentTurn: gameState.currentTurn,
+                    diceValue: gameState.diceValue,
+                    hasRolled: gameState.hasRolled,
+                    consecutiveSixes: gameState.consecutiveSixes,
+                    consecutiveRolls: gameState.consecutiveRolls,
+                    gameOver: gameState.gameOver,
+                    usedQuestionIndices: gameState.usedQuestionIndices,
+                    quizAnsweredCorrectly: gameState.quizAnsweredCorrectly
+                };
+                localStorage.setItem(STORAGE_ACTIVE_KEY, JSON.stringify(payload));
+            } catch (e) { /* Ignora erro de armazenamento */ }
+        }
+
+        function clearSavedGameProgress() {
+            try {
+                localStorage.removeItem(STORAGE_ACTIVE_KEY);
+            } catch (e) { /* Ignora erro de armazenamento */ }
+        }
+
+        function loadMatchHistory() {
+            try {
+                const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function recordFinishedMatch(winnerId) {
+            try {
+                const meta = PLAYER_META[winnerId];
+                const entry = {
+                    id: Date.now(),
+                    winner: meta ? meta.name : 'Jogador',
+                    date: new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                };
+
+                const current = loadMatchHistory();
+                current.unshift(entry);
+                localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(current.slice(0, 10)));
+                renderMatchHistory();
+            } catch (e) { /* Ignora erro de armazenamento */ }
+        }
+
+        function renderMatchHistory() {
+            const listEl = document.getElementById('match-history-list');
+            if (!listEl) return;
+            const history = loadMatchHistory();
+
+            if (history.length === 0) {
+                listEl.innerHTML = '<p class="text-purple-300/60 text-center py-1">Nenhuma partida concluída ainda.</p>';
+                return;
+            }
+
+            listEl.innerHTML = history.map(item => `
+                <div class="bg-[#1e0a3c]/90 border border-purple-500/25 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                    <span class="font-bold text-purple-100">🏆 Vencedor: ${item.winner}</span>
+                    <span class="text-[10px] text-purple-300/75">${item.date}</span>
+                </div>
+            `).join('');
+        }
+
+        function loadSavedGameProgress() {
+            try {
+                const raw = localStorage.getItem(STORAGE_ACTIVE_KEY);
+                if (!raw) return false;
+                const saved = JSON.parse(raw);
+                if (!saved || !Array.isArray(saved.players) || saved.players.length !== 4) return false;
+                const activeCount = saved.players.filter(p => p && p.type !== 'off').length;
+                if (activeCount < 2) return false;
+
+                gameState.players = saved.players.map((p, idx) => ({
+                    id: idx,
+                    type: p.type === 'human' ? 'human' : 'off',
+                    pawns: Array.isArray(p.pawns) && p.pawns.length === 4 ? p.pawns : [-1, -1, -1, -1],
+                    isQuizTurn: Boolean(p.isQuizTurn),
+                    turnQuizResolved: Boolean(p.turnQuizResolved)
+                }));
+
+                gameState.currentTurn = typeof saved.currentTurn === 'number' ? saved.currentTurn : gameState.players.findIndex(p => p.type !== 'off');
+                gameState.diceValue = saved.diceValue || 6;
+                gameState.hasRolled = Boolean(saved.hasRolled);
+                gameState.consecutiveSixes = Number(saved.consecutiveSixes) || 0;
+                gameState.consecutiveRolls = Number(saved.consecutiveRolls) || 0;
+                gameState.isAnimating = false;
+                gameState.gameOver = Boolean(saved.gameOver);
+                gameState.usedQuestionIndices = Array.isArray(saved.usedQuestionIndices) ? saved.usedQuestionIndices : [];
+                gameState.quizAnsweredCorrectly = Boolean(saved.quizAnsweredCorrectly);
+
+                gameState.players.forEach(p => {
+                    const sel = document.getElementById(`select-p${p.id}`);
+                    if (sel) sel.value = p.type;
+                });
+
+                document.getElementById('setup-modal').classList.add('hidden');
+                if (gameState.gameOver) {
+                    const winner = gameState.players.find(p => p.type !== 'off' && p.pawns.every(pos => pos === 56));
+                    if (winner) handleVictory(winner.id, { skipRecord: true });
+                } else {
+                    document.getElementById('victory-modal').classList.add('hidden');
+                    renderDice(gameState.diceValue);
+                    renderPawns();
+                    const currMeta = PLAYER_META[gameState.currentTurn];
+                    const modeLabel = gameState.players[gameState.currentTurn]?.isQuizTurn ? '(Rodada com pergunta)' : '(Rodada livre)';
+                    setStatus(`Partida restaurada! Vez do ${currMeta.name} ${modeLabel}.`);
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function createBaseElement(playerId, bgClass, borderClass) {
+            const base = document.createElement('div');
+            base.className = `base ${bgClass}`;
+            
+            const inner = document.createElement('div');
+            inner.className = 'base-inner';
+
+            const ring = document.createElement('div');
+            ring.className = `base-ring ${borderClass}`;
+
+            for (let i = 0; i < 4; i++) {
+                const spot = document.createElement('div');
+                spot.className = `base-spot ${bgClass}`;
+                spot.id = `base-${playerId}-${i}`;
+                ring.appendChild(spot);
+            }
+
+            inner.appendChild(ring);
+            base.appendChild(inner);
+            return base;
+        }
+
+        // Atualiza a visualização do dado
+        function renderDice(val) {
+            const diceEl = document.getElementById('dice');
+            diceEl.innerHTML = '';
+            // Mapa de posições 3x3 (índices 0 a 8) para cada face do dado
+            const patterns = {
+                1: [4],
+                2: [2, 6],
+                3: [2, 4, 6],
+                4: [0, 2, 6, 8],
+                5: [0, 2, 4, 6, 8],
+                6: [0, 2, 3, 5, 6, 8]
+            };
+
+            const activeDots = patterns[val] || [4];
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                if (activeDots.includes(i)) {
+                    const dot = document.createElement('div');
+                    dot.className = 'dot' + (val === 1 || val === 6 ? ' red-dot' : '');
+                    cell.appendChild(dot);
+                }
+                diceEl.appendChild(cell);
+            }
+        }
+
+        // Converte o progresso de um peão (-1 a 56) para o ID da célula no DOM
+        function getPawnCellId(playerId, pawnIndex, stepProgress) {
+            if (stepProgress === -1) {
+                return `base-${playerId}-${pawnIndex}`;
+            }
+            if (stepProgress === 56) {
+                return 'cell-center';
+            }
+            if (stepProgress >= 51) {
+                const homeIdx = stepProgress - 51;
+                const [r, c] = HOME_PATHS[playerId][homeIdx];
+                return `cell-${r}-${c}`;
+            }
+            const globalTrackIdx = (START_OFFSETS[playerId] + stepProgress) % 52;
+            const [r, c] = MAIN_TRACK[globalTrackIdx];
+            return `cell-${r}-${c}`;
+        }
+
+        // Renderiza todos os peões no tabuleiro
+        function renderPawns() {
+            // Remove peões existentes
+            document.querySelectorAll('.pawn').forEach(p => p.remove());
+
+            // Agrupa peões por célula para ajustar tamanho caso dividam o mesmo espaço
+            const cellOccupancy = {};
+            const centerEl = document.getElementById('cell-center');
+
+            gameState.players.forEach(player => {
+                if (player.type === 'off') return;
+
+                let finishedIndex = 0;
+                player.pawns.forEach((progress, pIdx) => {
+                    if (progress === 56) {
+                        if (centerEl) {
+                            const meta = PLAYER_META[player.id];
+                            const coord = FINISHED_SPOT_COORDS[player.id][finishedIndex] || { top: '50%', left: '50%' };
+                            const finPawn = document.createElement('div');
+                            finPawn.className = `pawn pawn-finished ${meta.colorClass}`;
+                            finPawn.style.top = coord.top;
+                            finPawn.style.left = coord.left;
+                            centerEl.appendChild(finPawn);
+                            finishedIndex++;
+                        }
+                        return;
+                    }
+
+                    const cellId = getPawnCellId(player.id, pIdx, progress);
+                    if (!cellOccupancy[cellId]) cellOccupancy[cellId] = [];
+                    cellOccupancy[cellId].push({ playerId: player.id, pawnIdx: pIdx, progress });
+                });
+            });
+
+            const validMoves = (gameState.hasRolled && gameState.quizAnsweredCorrectly && !gameState.isAnimating && !gameState.gameOver)
+                ? getValidMoves(gameState.currentTurn, gameState.diceValue)
+                : [];
+
+            const currentPlayer = gameState.players[gameState.currentTurn];
+
+            Object.entries(cellOccupancy).forEach(([cellId, occupants]) => {
+                const container = document.getElementById(cellId);
+                if (!container) return;
+
+                occupants.forEach((occ, idx) => {
+                    const pawnEl = document.createElement('div');
+                    const meta = PLAYER_META[occ.playerId];
+                    pawnEl.className = `pawn ${meta.colorClass}`;
+
+                    // Ajuste de posição se houver mais de 1 peão na mesma casa
+                    if (occupants.length > 1) {
+                        pawnEl.classList.add(`pawn-group-${(idx % 4) + 1}`);
+                    }
+
+                    // Destaque se for jogada válida do jogador humano atual
+                    if (
+                        currentPlayer &&
+                        currentPlayer.type === 'human' &&
+                        occ.playerId === gameState.currentTurn &&
+                        validMoves.includes(occ.pawnIdx)
+                    ) {
+                        pawnEl.classList.add('movable');
+                        pawnEl.onclick = (e) => {
+                            e.stopPropagation();
+                            executeMove(occ.playerId, occ.pawnIdx);
+                        };
+                    }
+
+                    container.appendChild(pawnEl);
+                });
+            });
+
+            updateScoreboards();
+        }
+
+        // Atualiza os cartões de placar e destaque de turno
+        function updateScoreboards() {
+            gameState.players.forEach(p => {
+                const card = document.getElementById(`card-${p.id}`);
+                const typeLabel = document.getElementById(`type-${p.id}`);
+                const scoreLabel = document.getElementById(`score-${p.id}`);
+
+                if (p.type === 'off') {
+                    card.style.visibility = 'hidden';
+                    return;
+                }
+                card.style.visibility = 'visible';
+                typeLabel.textContent = p.isQuizTurn ? '❓ Rodada Desafio' : '🎲 Rodada Livre';
+
+                const finishedCount = p.pawns.filter(pos => pos === 56).length;
+                scoreLabel.textContent = `${finishedCount}/4`;
+
+                if (p.id === gameState.currentTurn && !gameState.gameOver) {
+                    card.classList.add('active');
+                } else {
+                    card.classList.remove('active');
+                }
+            });
+
+            const currMeta = PLAYER_META[gameState.currentTurn];
+            const badge = document.getElementById('turn-badge');
+            badge.className = `inline-block px-2.5 py-0.5 rounded-full text-xs font-bold text-white mb-1 ${currMeta.badgeClass}`;
+            badge.textContent = `Vez do ${currMeta.name}`;
+
+            const diceEl = document.getElementById('dice');
+            const currPlayer = gameState.players[gameState.currentTurn];
+            if (gameState.hasRolled || gameState.isAnimating || currPlayer.type !== 'human' || gameState.gameOver) {
+                diceEl.classList.add('disabled');
+            } else {
+                diceEl.classList.remove('disabled');
+            }
+        }
+
+        function setStatus(msg) {
+            document.getElementById('status-message').textContent = msg;
+        }
+
+        // Retorna os índices (0..3) dos peões que podem se mover com o valor do dado
+        function getValidMoves(playerId, diceVal) {
+            const player = gameState.players[playerId];
+            const valid = [];
+
+            player.pawns.forEach((pos, idx) => {
+                if (pos === -1) {
+                    // Na base: só sai com 6
+                    if (diceVal === 6) valid.push(idx);
+                } else if (pos < 56) {
+                    // Na pista ou reta final: qualquer valor permite avançar até no máximo 56
+                    valid.push(idx);
+                }
+            });
+
+            return valid;
+        }
+
+        // Calcula quantos passos reais o peão dá (não passa de 56; se faltar mais que diceVal, anda diceVal)
+        function getEffectiveSteps(startPos, diceVal) {
+            if (startPos === -1) return 0;
+            const remaining = 56 - startPos;
+            return Math.min(diceVal, remaining);
+        }
+
+        // Sorteio equilibrado: 70% de chance de sair 6 sem nenhum peão fora da base, e 50% após já ter saído algum
+        function computeBalancedRoll(player) {
+            const noneOutOfBase = player.pawns.every(pos => pos === -1);
+            const sixProb = noneOutOfBase ? 0.70 : 0.50;
+
+            if (Math.random() < sixProb) {
+                return 6;
+            }
+
+            return Math.floor(Math.random() * 5) + 1;
+        }
+
+        // Rolar o Dado
+        async function rollDice() {
+            const currPlayer = gameState.players[gameState.currentTurn];
+            if (gameState.hasRolled || gameState.isAnimating || gameState.gameOver) return;
+
+            gameState.isAnimating = true;
+            updateScoreboards();
+            SoundFX.play('dice');
+
+            const diceEl = document.getElementById('dice');
+            diceEl.classList.add('rolling');
+
+            // Efeito visual de rolagem
+            for (let i = 0; i < 8; i++) {
+                renderDice(Math.floor(Math.random() * 6) + 1);
+                await sleep(50);
+            }
+
+            const finalRoll = computeBalancedRoll(currPlayer);
+            diceEl.classList.remove('rolling');
+            renderDice(finalRoll);
+
+            gameState.diceValue = finalRoll;
+            gameState.hasRolled = true;
+            gameState.isAnimating = false;
+
+            // Regra dos três 6 seguidos e máximo de 4 jogadas seguidas em qualquer número
+            if (finalRoll === 6) {
+                gameState.consecutiveSixes++;
+                if (gameState.consecutiveSixes === 3) {
+                    setStatus(`Tirou 6 três vezes seguidas! Perdeu a vez.`);
+                    renderPawns();
+                    await sleep(1300);
+                    nextTurn();
+                    return;
+                }
+            } else {
+                gameState.consecutiveSixes = 0;
+            }
+
+            gameState.consecutiveRolls++;
+            if (gameState.consecutiveRolls >= 4) {
+                const validBeforePass = getValidMoves(gameState.currentTurn, finalRoll);
+                if (validBeforePass.length === 1) {
+                    setStatus(`4ª jogada seguida (dado ${finalRoll}) — movendo peão e passando a vez...`);
+                    gameState.quizAnsweredCorrectly = true;
+                    renderPawns();
+                    await sleep(350);
+                    await executeMove(gameState.currentTurn, validBeforePass[0], { forceEndTurn: true });
+                    return;
+                }
+                setStatus(`Tirou ${finalRoll} na 4ª jogada seguida! Limite atingido — a vez passa.`);
+                renderPawns();
+                await sleep(1300);
+                nextTurn();
+                return;
+            }
+
+            const validMoves = getValidMoves(gameState.currentTurn, finalRoll);
+
+            if (validMoves.length === 0) {
+                setStatus(`Tirou ${finalRoll}. Nenhum movimento possível.`);
+                renderPawns();
+                await sleep(1200);
+                nextTurn();
+                return;
+            }
+
+            // Se for rodada livre ou se a pergunta desta rodada já foi resolvida (ex.: jogada extra), move direto
+            if (!currPlayer.isQuizTurn || currPlayer.turnQuizResolved) {
+                gameState.quizAnsweredCorrectly = true;
+                renderPawns();
+
+                const label = !currPlayer.isQuizTurn ? 'Rodada livre' : 'Jogada extra livre';
+                if (validMoves.length === 1) {
+                    setStatus(`${label}! Tirou ${finalRoll}, movendo peão...`);
+                    await sleep(350);
+                    executeMove(gameState.currentTurn, validMoves[0]);
+                } else {
+                    setStatus(`${label}! Tirou ${finalRoll}, selecione qual peão deseja mover.`);
+                }
+                return;
+            }
+
+            // Rodada com pergunta: jogador humano precisa acertar uma pergunta para poder andar
+            gameState.quizAnsweredCorrectly = false;
+            renderPawns();
+            setStatus(`Rodada com desafio! Tirou ${finalRoll} — responda à pergunta para liberar o movimento.`);
+            await sleep(450);
+            openQuizModal(validMoves);
+        }
+
+        // Seleciona uma pergunta aleatória sem repetir até esgotar o banco
+        function getNextQuestion() {
+            if (gameState.usedQuestionIndices.length >= QUIZ_BANK.length) {
+                gameState.usedQuestionIndices = [];
+            }
+            const available = QUIZ_BANK
+                .map((_, idx) => idx)
+                .filter(idx => !gameState.usedQuestionIndices.includes(idx));
+            const pickedIdx = available[Math.floor(Math.random() * available.length)];
+            gameState.usedQuestionIndices.push(pickedIdx);
+            return QUIZ_BANK[pickedIdx];
+        }
+
+        // Abre o modal de pergunta antes de o jogador humano mover o peão
+        function openQuizModal(validMoves) {
+            const rawQuestion = getNextQuestion();
+            // Cria uma cópia embaralhada das opções e recalcula o índice da resposta correta
+            const indexedOptions = rawQuestion.options.map((text, origIdx) => ({
+                text,
+                isCorrect: origIdx === rawQuestion.correct
+            }));
+            for (let i = indexedOptions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indexedOptions[i], indexedOptions[j]] = [indexedOptions[j], indexedOptions[i]];
+            }
+            const q = {
+                ...rawQuestion,
+                options: indexedOptions.map(item => item.text),
+                correct: indexedOptions.findIndex(item => item.isCorrect)
+            };
+
+            const modal = document.getElementById('quiz-modal');
+            const badge = document.getElementById('quiz-people-badge');
+            const diceInfo = document.getElementById('quiz-dice-info');
+            const questionEl = document.getElementById('quiz-question');
+            const hintBtn = document.getElementById('btn-quiz-hint');
+            const hintBox = document.getElementById('quiz-hint-box');
+            const optionsEl = document.getElementById('quiz-options');
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const continueBtn = document.getElementById('btn-quiz-continue');
+
+            badge.textContent = `Povo: ${q.people}`;
+            badge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider text-white ${q.badgeColor}`;
+            diceInfo.textContent = `🎲 Dado: ${gameState.diceValue}`;
+            questionEl.textContent = q.question;
+
+            // Dica começa oculta e só aparece se o jogador clicar no botão
+            hintBox.classList.add('hidden');
+            hintBox.innerHTML = `<strong>💡 Dica:</strong> ${q.hint}`;
+            hintBtn.classList.remove('hidden');
+            hintBtn.textContent = '💡 Ver Dica';
+            hintBtn.onclick = () => {
+                const isHidden = hintBox.classList.contains('hidden');
+                if (isHidden) {
+                    hintBox.classList.remove('hidden');
+                    hintBtn.textContent = '🙈 Ocultar Dica';
+                } else {
+                    hintBox.classList.add('hidden');
+                    hintBtn.textContent = '💡 Ver Dica';
+                }
+            };
+
+            feedbackEl.classList.add('hidden');
+            feedbackEl.innerHTML = '';
+            continueBtn.classList.add('hidden');
+            optionsEl.innerHTML = '';
+
+            let answered = false;
+
+            q.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left p-3 rounded-2xl bg-[#0f051d]/90 hover:bg-purple-900/90 border border-purple-500/40 text-purple-50 text-xs sm:text-sm font-medium transition flex items-start gap-2.5';
+                const letter = ['A', 'B', 'C', 'D'][idx];
+                btn.innerHTML = `<span class="font-bold text-purple-300 shrink-0">${letter})</span><span>${optText}</span>`;
+
+                btn.onclick = () => {
+                    if (answered) return;
+                    answered = true;
+
+                    const allButtons = optionsEl.querySelectorAll('button');
+                    allButtons.forEach((b, bIdx) => {
+                        b.disabled = true;
+                        b.classList.remove('hover:bg-purple-900/90');
+                        if (bIdx === q.correct) {
+                            b.className = 'w-full text-left p-3 rounded-2xl bg-emerald-900/80 border-2 border-emerald-400 text-emerald-100 text-xs sm:text-sm font-bold flex items-start gap-2.5';
+                        } else if (bIdx === idx && idx !== q.correct) {
+                            b.className = 'w-full text-left p-3 rounded-2xl bg-red-900/80 border-2 border-red-400 text-red-100 text-xs sm:text-sm font-bold flex items-start gap-2.5';
+                        } else {
+                            b.classList.add('opacity-50');
+                        }
+                    });
+
+                    const isCorrect = (idx === q.correct);
+                    feedbackEl.classList.remove('hidden');
+                    continueBtn.classList.remove('hidden');
+
+                    if (isCorrect) {
+                        SoundFX.play('home');
+                        feedbackEl.className = 'p-3 rounded-2xl text-xs sm:text-sm font-medium mb-3 bg-emerald-950/90 border border-emerald-500/50 text-emerald-200';
+                        feedbackEl.innerHTML = `<strong>✅ Resposta Correta!</strong> ${q.explanation}`;
+
+                        continueBtn.textContent = 'Continuar e Mover Peão';
+                        continueBtn.className = 'w-full py-3 rounded-2xl font-bold text-white text-sm sm:text-base shadow-lg transition transform active:scale-95 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500';
+
+                        continueBtn.onclick = async () => {
+                            modal.classList.add('hidden');
+                            gameState.quizAnsweredCorrectly = true;
+                            const currPlayer = gameState.players[gameState.currentTurn];
+                            if (currPlayer) currPlayer.turnQuizResolved = true;
+                            renderPawns();
+
+                            const uniquePositions = new Set(validMoves.map(pIdx => currPlayer.pawns[pIdx]));
+                            if (uniquePositions.size === 1) {
+                                setStatus(`Acertou! Movendo peão ${gameState.diceValue} casa(s)...`);
+                                await sleep(350);
+                                executeMove(gameState.currentTurn, validMoves[0]);
+                            } else {
+                                setStatus(`Acertou! Selecione qual peão deseja mover (${gameState.diceValue}).`);
+                            }
+                        };
+                    } else {
+                        SoundFX.play('capture');
+                        feedbackEl.className = 'p-3 rounded-2xl text-xs sm:text-sm font-medium mb-3 bg-red-950/90 border border-red-500/50 text-red-200';
+                        feedbackEl.innerHTML = `<strong>❌ Resposta Incorreta! Você perdeu a vez!</strong><br>${q.explanation}`;
+                        setStatus(`Errou a questão! A vez passa para o próximo jogador.`);
+
+                        continueBtn.textContent = 'Entendi, Passar a Vez';
+                        continueBtn.className = 'w-full py-3 rounded-2xl font-bold text-white text-sm sm:text-base shadow-lg transition transform active:scale-95 bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600';
+
+                        continueBtn.onclick = () => {
+                            modal.classList.add('hidden');
+                            nextTurn();
+                        };
+                    }
+                };
+
+                optionsEl.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        // Verifica oponentes em uma casa global da pista principal
+        function checkEnemiesAt(myPlayerId, globalTrackIdx) {
+            const enemies = [];
+            gameState.players.forEach(p => {
+                if (p.id === myPlayerId || p.type === 'off') return;
+                p.pawns.forEach((pos, idx) => {
+                    if (pos >= 0 && pos <= 50) {
+                        const enemyGlobal = (START_OFFSETS[p.id] + pos) % 52;
+                        if (enemyGlobal === globalTrackIdx) {
+                            enemies.push({ playerId: p.id, pawnIdx: idx });
+                        }
+                    }
+                });
+            });
+            return enemies;
+        }
+
+        // Executa o movimento passo a passo com animação
+        async function executeMove(playerId, pawnIdx, options = {}) {
+            if (gameState.isAnimating) return;
+            gameState.isAnimating = true;
+
+            const player = gameState.players[playerId];
+            const startPos = player.pawns[pawnIdx];
+            let extraTurn = (gameState.diceValue === 6);
+
+            if (startPos === -1) {
+                // Saindo da base para a casa 0
+                player.pawns[pawnIdx] = 0;
+                SoundFX.play('step');
+                renderPawns();
+                await sleep(250);
+            } else {
+                // Avançando casa por casa até no máximo 56 (ou diceValue casas)
+                const steps = getEffectiveSteps(startPos, gameState.diceValue);
+                for (let step = 1; step <= steps; step++) {
+                    player.pawns[pawnIdx] = startPos + step;
+                    SoundFX.play('step');
+                    renderPawns();
+                    await sleep(180);
+                }
+            }
+
+            const finalPos = player.pawns[pawnIdx];
+
+            // Verificar se chegou no centro (vitória do peão)
+            if (finalPos === 56) {
+                SoundFX.play('home');
+                setStatus(`🎉 Um peão ${PLAYER_META[playerId].name} chegou ao centro!`);
+                extraTurn = true;
+                renderPawns();
+
+                // Checar vitória total do jogador
+                if (player.pawns.every(p => p === 56)) {
+                    handleVictory(playerId);
+                    return;
+                }
+                await sleep(700);
+            }
+            // Verificar captura na pista principal (0..50)
+            else if (finalPos <= 50) {
+                const globalIdx = (START_OFFSETS[playerId] + finalPos) % 52;
+                if (!SAFE_INDICES.includes(globalIdx)) {
+                    const enemies = checkEnemiesAt(playerId, globalIdx);
+                    if (enemies.length > 0) {
+                        // Captura todos os inimigos naquela casa
+                        enemies.forEach(en => {
+                            gameState.players[en.playerId].pawns[en.pawnIdx] = -1;
+                        });
+                        SoundFX.play('capture');
+                        setStatus(`💥 ${PLAYER_META[playerId].name} capturou um peão adversário! Joga de novo!`);
+                        extraTurn = true;
+                        renderPawns();
+                        await sleep(800);
+                    }
+                }
+            }
+
+            gameState.isAnimating = false;
+
+            if (options.forceEndTurn) {
+                nextTurn();
+                return;
+            }
+
+            if (extraTurn) {
+                gameState.hasRolled = false;
+                updateScoreboards();
+                saveGameProgress();
+                setStatus(`Jogada extra! Clique no dado novamente.`);
+            } else {
+                nextTurn();
+            }
+        }
+
+        // Passa a vez para o próximo jogador ativo
+        function nextTurn() {
+            const finishedPlayer = gameState.players[gameState.currentTurn];
+            if (finishedPlayer && finishedPlayer.type !== 'off') {
+                finishedPlayer.isQuizTurn = !finishedPlayer.isQuizTurn;
+                finishedPlayer.turnQuizResolved = false;
+            }
+
+            gameState.hasRolled = false;
+            gameState.quizAnsweredCorrectly = false;
+            gameState.consecutiveSixes = 0;
+            gameState.consecutiveRolls = 0;
+            gameState.isAnimating = false;
+
+            let next = (gameState.currentTurn + 1) % 4;
+            while (gameState.players[next].type === 'off') {
+                next = (next + 1) % 4;
+            }
+            gameState.currentTurn = next;
+            updateScoreboards();
+            renderPawns();
+
+            const nextPlayer = gameState.players[next];
+            const turnMode = nextPlayer.isQuizTurn ? '(Rodada com pergunta)' : '(Rodada livre)';
+            saveGameProgress();
+            setStatus(`Sua vez, ${PLAYER_META[next].name}! ${turnMode} Clique no dado para jogar.`);
+        }
+
+        function handleVictory(winnerId, options = {}) {
+            gameState.gameOver = true;
+            gameState.isAnimating = false;
+            if (!options.skipRecord) {
+                recordFinishedMatch(winnerId);
+            }
+            saveGameProgress();
+            SoundFX.play('win');
+            const meta = PLAYER_META[winnerId];
+            const winText = document.getElementById('winner-text');
+            winText.textContent = `O Jogador ${meta.name} venceu a partida!`;
+            winText.className = `text-xl font-bold mb-6 ${meta.textClass}`;
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        // Aplica predefinições rápidas de jogadores humanos (mínimo 2 na diagonal oficial)
+        function applyPreset(preset) {
+            const configs = {
+                '2p': ['human', 'off', 'human', 'off'],   // Vermelho vs Amarelo na diagonal
+                '3p': ['human', 'human', 'human', 'off'], // 3 Jogadores humanos
+                '4p': ['human', 'human', 'human', 'human']  // 4 Jogadores humanos
+            };
+            const selected = configs[preset];
+            if (!selected) return;
+
+            selected.forEach((val, idx) => {
+                document.getElementById(`select-p${idx}`).value = val;
+            });
+            document.getElementById('setup-error').classList.add('hidden');
+        }
+
+        function startNewGame() {
+            const types = [
+                document.getElementById('select-p0').value,
+                document.getElementById('select-p1').value,
+                document.getElementById('select-p2').value,
+                document.getElementById('select-p3').value
+            ];
+
+            const activeCount = types.filter(t => t !== 'off').length;
+            const errorEl = document.getElementById('setup-error');
+            if (activeCount < 2) {
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            errorEl.classList.add('hidden');
+
+            gameState.players = types.map((type, idx) => ({
+                id: idx,
+                type,
+                pawns: [-1, -1, -1, -1],
+                isQuizTurn: false,
+                turnQuizResolved: false
+            }));
+
+            // Define o primeiro jogador ativo
+            const firstActive = gameState.players.findIndex(p => p.type !== 'off');
+            gameState.currentTurn = firstActive;
+            gameState.hasRolled = false;
+            gameState.quizAnsweredCorrectly = false;
+            gameState.consecutiveSixes = 0;
+            gameState.consecutiveRolls = 0;
+            gameState.isAnimating = false;
+            gameState.gameOver = false;
+
+            saveGameProgress();
+            document.getElementById('setup-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('quiz-modal').classList.add('hidden');
+
+            renderDice(6);
+            renderPawns();
+
+            setStatus(`Vez de ${PLAYER_META[firstActive].name}! (Rodada livre) Clique no dado.`);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // Eventos da Interface
+        document.getElementById('dice').addEventListener('click', () => {
+            const curr = gameState.players[gameState.currentTurn];
+            if (curr && curr.type === 'human') {
+                rollDice();
+            }
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+        document.getElementById('btn-setup').addEventListener('click', () => {
+            renderMatchHistory();
+            document.getElementById('setup-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-clear-history').addEventListener('click', () => {
+            try {
+                localStorage.removeItem(STORAGE_HISTORY_KEY);
+            } catch (e) { /* Ignora erro de armazenamento */ }
+            renderMatchHistory();
+        });
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+            clearSavedGameProgress();
+            renderMatchHistory();
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('setup-modal').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-rules').addEventListener('click', () => {
+            document.getElementById('rules-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-rules').addEventListener('click', () => {
+            document.getElementById('rules-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-refs').addEventListener('click', () => {
+            document.getElementById('refs-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-refs').addEventListener('click', () => {
+            document.getElementById('refs-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            e.target.textContent = gameState.soundEnabled ? '🔊' : '🔇';
+        });
+
+        // Inicialização
+        window.onload = () => {
+            setupPWA();
+            buildBoardUI();
+            renderDice(6);
+            renderMatchHistory();
+            loadSavedGameProgress();
+        };
+
+        /**
+         * CONFIGURAÇÃO PWA (Permite adicionar à tela inicial / instalar como app)
+         * Gera manifesto e ícone SVG em memória para manter tudo em um único arquivo HTML.
+         */
+        function setupPWA() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+                <rect width="192" height="192" rx="44" fill="#eab308"/>
+                <rect x="14" y="14" width="164" height="164" rx="34" fill="#0f172a"/>
+                <rect x="26" y="26" width="60" height="60" rx="12" fill="#e60000"/>
+                <rect x="106" y="26" width="60" height="60" rx="12" fill="#0066cc"/>
+                <rect x="26" y="106" width="60" height="60" rx="12" fill="#009926"/>
+                <rect x="106" y="106" width="60" height="60" rx="12" fill="#facc15"/>
+                <circle cx="96" cy="96" r="22" fill="#ffffff" stroke="#0f172a" stroke-width="5"/>
+                <text x="96" y="103" text-anchor="middle" font-size="22" font-family="sans-serif">🎲</text>
+            </svg>`;
+
+            const iconUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgIcon)}`;
+            const iconLink = document.getElementById('pwa-icon');
+            if (iconLink) iconLink.href = iconUrl;
+
+            const manifestData = {
+                name: "Ludo Histórico",
+                short_name: "Ludo Histórico",
+                description: "Jogo de Ludo com perguntas sobre os 5 povos que influenciaram a língua inglesa.",
+                start_url: "./",
+                display: "standalone",
+                background_color: "#1e0a3c",
+                theme_color: "#1e0a3c",
+                icons: [
+                    {
+                        src: iconUrl,
+                        sizes: "192x192",
+                        type: "image/svg+xml",
+                        purpose: "any maskable"
+                    }
+                ]
+            };
+
+            const manifestLink = document.getElementById('pwa-manifest');
+            if (manifestLink) {
+                manifestLink.href = `data:application/manifest+json;charset=utf-8,${encodeURIComponent(JSON.stringify(manifestData))}`;
+            }
+
+            let deferredPrompt = null;
+            const installBtn = document.getElementById('btn-install');
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                // Só funciona quando hospedado em HTTPS ou localhost
+                e.preventDefault();
+                deferredPrompt = e;
+                if (installBtn) installBtn.classList.remove('hidden');
+            });
+
+            if (installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (!deferredPrompt) return;
+                    deferredPrompt.prompt();
+                    await deferredPrompt.userChoice;
+                    deferredPrompt = null;
+                    installBtn.classList.add('hidden');
+                });
+            }
+        }
+    </script>
+</body>
+</html>
